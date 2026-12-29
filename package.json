@@ -65,8 +65,10 @@
   },
   "overrides": {
     "basic-ftp": "^6.2.2",
+    "css-what": "^8.1.0",
     "flatted": "3.4.2",
     "minimatch": "3.1.5",
+    "parse5": "^8.1.1",
     "picomatch": "2.3.2",
     "underscore": "1.13.8"
   },
