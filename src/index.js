@@ -17,6 +17,7 @@ const getLangCodeMap = require('./helpers/getLangCodeMap');
 const isValidURL = require('./helpers/isValidURL');
 const msg = require('./helpers/msg-helper');
 const getCurrentDateTime = require('./helpers/getCurrentDateTime');
+const groupBy = require('./helpers/groupBy');
 
 const fsp = fs.promises;
 
@@ -273,6 +274,7 @@ module.exports = function SitemapGenerator(uri, opts) {
           .filter((queueItem) => queueItem.isNoindex !== undefined)
           .map((queueItem) => [toLookupKey(queueItem.url), queueItem])
       );
+      const queuedItemsByURL = groupBy(queuedItems, (queueItem) => queueItem.url);
       for (const url of forcedURLs) {
         const fetchedItem = fetchedItemsByURL.get(toLookupKey(url.value));
         const item = {
@@ -294,13 +296,12 @@ module.exports = function SitemapGenerator(uri, opts) {
           });
           return alter;
         });
-        const existingItem = queuedItems.filter((queueItem) => {
-          return item.url === queueItem.url;
-        })[0];
+        const existingItem = queuedItemsByURL.get(item.url)?.[0];
         if (existingItem) {
           mergeQueueItems(item, existingItem, true);
         } else {
           queuedItems.push(item);
+          queuedItemsByURL.set(item.url, [item]);
         }
       }
     };
@@ -364,11 +365,12 @@ module.exports = function SitemapGenerator(uri, opts) {
 
     const handleCanonicals = () => {
       msg.info('HANDLING CANONICAL URLS');
+      const queuedItemsByURL = groupBy(queuedItems, (queueItem) => queueItem.url);
       for (let queueItem of queuedItems) {
         // CHECK IF CANONICAL ALREADY IN THE QUEUE
-        const canonicalItem = queuedItems.filter((item) => {
-          return queueItem.canonical === item.url && queueItem.id !== item.id;
-        })[0];
+        const canonicalItem = queuedItemsByURL.get(queueItem.canonical)?.find((item) => {
+          return queueItem.id !== item.id;
+        });
         if (canonicalItem) {
           mergeQueueItems(queueItem, canonicalItem, true);
           queueItem.shouldBeDelete = true;
@@ -378,11 +380,11 @@ module.exports = function SitemapGenerator(uri, opts) {
 
     const handleUppercaseLettersURLs = () => {
       msg.info('HANDLING SIMILAR URLS BUT WITH DIFFERENT CASE LETTERS');
+      const queuedItemsByLowerCaseURL = groupBy(queuedItems, (queueItem) => queueItem.url.toLowerCase());
       for (let queueItem of queuedItems) {
-        const otherQueueItem = queuedItems.filter((item) => {
-          return queueItem.url.toLowerCase() === item.url.toLowerCase() &&
-            queueItem.id !== item.id;
-        })[0];
+        const otherQueueItem = queuedItemsByLowerCaseURL.get(queueItem.url.toLowerCase()).find((item) => {
+          return queueItem.id !== item.id;
+        });
 
         if (otherQueueItem && (otherQueueItem.url.toLowerCase() !== otherQueueItem.url)) {
           mergeQueueItems(queueItem, otherQueueItem, true);
